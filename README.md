@@ -1,199 +1,119 @@
 # Interplay_Top-Down_Bottom-up_Biodiversity
 
-Analysis code for paper: "Complex Interplay Between Top-down and Bottom-up Drivers of Biodiversity Maintenance"
+Analysis code for the paper: **"Composition over richness: contrasting top-down and bottom-up effects on lake eukaryotic communities"**
 
 ## Overview
 
-This repository contains R scripts for analyzing the effects of apex-predator presence/absence and nutrient addition on freshwater eukaryotic biodiversity in experimental lake ecosystems.
+This repository contains the R code used to test the effects of top-predator presence and nutrient addition on the composition, heterogeneity and richness of lake eukaryotic communities monitored by eDNA metabarcoding.
 
-**Experimental Design:**
-- 12 artificial lakes (CNRS-ENS platform, Nemours, France)
-- 2×2 factorial design: Predator (present/absent) × Nutrients (enriched/control)
+**Experimental design**
+- 12 experimental lakes (artificial lake platform, Nemours, France)
+- 2 × 2 factorial design: top-predator (perch, *Perca fluviatilis*) present/absent × nutrient addition yes/no, 3 lakes per treatment combination
 - Monthly sampling from April 2022 to April 2023
-- Environmental DNA (eDNA) metabarcoding approach
+- eDNA metabarcoding with two broad-range eukaryotic 18S markers (EUKA01, EUKA03)
 
-## Repository Structure
+Sequence processing (OBITools4 and metabaR) is in a separate repository (see *Related repositories*).
+
+## Repository structure
 
 ```
 .
 ├── R_codes/
-│   ├── 12_24_ChapI_Treatment_ALPHAdiversity_DNAcDNA.R
-│   └── 0125-beta_div_FAMILY_Clean.R
-└── input_files/
-    ├── 1_Euka_DNA_Taxo_verified_pres_abs.csv
-    ├── sample_mapping_names.csv
-    ├── sample_names.csv
-    └── Samples_info_Planaqua.csv
+│   └── 10.26_beta_alpha_GENUS.R        # all analyses, figures and tables
+├── input_files/
+│   ├── pres_abs_prob_mergedrep_euka_DNA.csv
+│   ├── sample_mapping_names.csv
+│   ├── sample_names.csv
+│   ├── Samples_info_Planaqua.csv
+│   ├── FINALaffected_genera_treat.csv
+│   └── Graph_settings.RData
+├── figures/                             # created by the script
+└── table/                               # created by the script
 ```
 
-## Analyses Performed
+## Input files
 
-### 1. Alpha Diversity Analysis
-**Script:** `12_24_ChapI_Treatment_ALPHAdiversity_DNAcDNA.R`
+| File | Content |
+|---|---|
+| `pres_abs_prob_mergedrep_euka_DNA.csv` | Presence/absence matrix of MOTUs × samples (both markers, PCR replicates merged), with taxonomy from kingdom to species. Aquatic taxa only. |
+| `sample_mapping_names.csv` | Correspondence between sequencing sample IDs and simplified sample names |
+| `sample_names.csv` | Correspondence between sequencing sample IDs and field sample names |
+| `Samples_info_Planaqua.csv` | Sample metadata: lake ID, treatment, collection month, sampling type (monthly or daily) |
+| `FINALaffected_genera_treat.csv` | Trophic group of each genus shown in Fig. 3, assigned by hand from the literature |
+| `Graph_settings.RData` | Plot themes and colour palettes used in the figures |
 
-Calculates taxonomic richness at multiple hierarchical levels:
-- MOTU (Molecular Operational Taxonomic Unit) richness
-- Phylum richness
-- Class richness
-- Order richness
-- Family richness
+## Analyses
 
-**Statistical approach:**
-- Generalized Linear Mixed Models (GLMMs) using `glmmTMB`
-- Fixed effects: Predator presence × Nutrient addition
-- Random effect: Month of collection (to account for temporal autocorrelation)
-- Model validation with `DHARMa` package
+All analyses use the monthly samples from the 12 months in which all 12 lakes were sampled (144 samples). Treatments are coded as top-predator absence (Pred−) and nutrient addition (Nutr+), with lakes with top-predators and without nutrient addition as the reference.
 
-**Output:**
-- Treatment effect estimates
-- Interaction effects
-- Model diagnostics
-- Formatted tables and figures
+### 1. Community composition (β-diversity, turnover)
+- Genus-level presence/absence matrix; genera present in ≤ 5% of samples removed (142 genera). Thresholds of 0, 1 and 10% tested as a sensitivity check (Fig. S9).
+- Canonical correspondence analysis (CCA, `vegan`) with top-predator absence, nutrient addition and their interaction as constraints, conditioned on collection month.
+- Permutation tests (999 permutations of whole lakes, keeping each lake's time series intact, `permute`). Main effects tested by marginal tests in the additive model, the interaction in the full model.
+- Genera most associated with each treatment combination: genus scores projected onto the treatment centroids on the three constrained axes; top 3 and bottom 3 per combination (Fig. 3, Table S8).
 
-### 2. Beta Diversity Analysis
-**Script:** `0125-beta_div_FAMILY_Clean.R`
+### 2. Community heterogeneity (β-diversity, within treatments)
+- Pairwise Sørensen dissimilarity between lakes sharing a treatment combination, each month.
+- Beta GLMM (`glmmTMB`) with a random intercept for month and a first-order autoregressive (AR1) structure per lake pair.
 
-Examines community composition changes in response to experimental treatments.
+### 3. Taxonomic richness (α-diversity)
+- Richness at phylum, class, order, family, genus and MOTU level.
+- Poisson GLMMs (`glmmTMB`) with a random intercept for month and an AR1 structure per lake. Models including all 13 months are fitted as a sensitivity analysis.
 
-**Analyses include:**
-- Canonical Correspondence Analysis (CCA) using `vegan`
-- Family-level community composition
-- Treatment effects on community structure
-- Removal of sporadic families (presence threshold analysis)
-- Biplot visualization of CCA results
+Model fit was checked with `DHARMa`, and treatment effects were tested with Type II Wald χ² tests (`car`).
 
-**Key features:**
-- Focuses on aquatic families only
-- Monthly data (excludes daily monitoring samples)
-- Condition on collection month to account for temporal effects
-- Permutation tests (999 permutations) for statistical significance
+## Outputs
 
-**Visualizations:**
-- CCA biplots showing species-environment relationships
-- Family presence distribution plots
-- Treatment effect visualizations
-
-## Input Files
-
-### Required Data Files
-All input files should be placed in the `input_files/` directory:
-
-1. **1_Euka_DNA_Taxo_verified_pres_abs.csv**
-   - Taxonomically verified presence/absence matrix
-   - MOTUs × samples
-   - Includes taxonomic hierarchy (phylum, class, order, family)
-   - Aquatic/terrestrial classification
-
-2. **sample_mapping_names.csv**
-   - Maps sample IDs to simplified names
-   - Links sequencing IDs to biological samples
-
-3. **sample_names.csv**
-   - Sample metadata from sequencing
-   - PCR plate information
-   - Sampling dates
-
-4. **Samples_info_Planaqua.csv**
-   - Detailed sample metadata
-   - Treatment information
-   - Collection dates and times
-   - Lake IDs
-   - Sampling type (Monthly/Daily)
-
-## Requirements
-
-### R Version
-R ≥ 4.3.3
-
-### Required Packages
-```r
-# Data manipulation
-library(tidyverse)
-
-# Statistical modeling
-library(glmmTMB)
-library(lme4)
-library(DHARMa)
-library(car)
-library(effectsize)
-library(emmeans)
-
-# Community ecology
-library(vegan)
-
-# Visualization
-library(cowplot)
-library(patchwork)
-library(ggrepel)
-
-# Tables and reporting
-library(broom.mixed)
-library(flextable)
-library(officer)
-library(kableExtra)
-library(knitr)
-```
+| Section of the script | Figures | Tables |
+|---|---|---|
+| CCA threshold check | Fig. S9 | |
+| CCA and permutation tests | Fig. 2, Fig. S10 | Tables S5–S7 |
+| Genera associated with treatments | Fig. 3 | Table S8 |
+| Community heterogeneity | Fig. 4 | Tables S9–S10 |
+| Taxonomic richness | Fig. 5, Fig. S11, Fig. S12 | Tables S11–S12 |
 
 ## Usage
 
-### 1. Set Working Directory
-Update the working directory path at the beginning of each script:
+1. Clone or download the repository and open it as an RStudio project, or set the working directory to the repository root.
+2. Check that the input files are in `input_files/` and that the `figures/` and `table/` folders exist.
+3. Run:
+
 ```r
-setwd("path/to/your/Chapter_1_directory")
+source("R_codes/10.26_beta_alpha_GENUS.R")
 ```
 
-### 2. Run Alpha Diversity Analysis
+## Requirements
+
+R ≥ 4.3.3 and the following packages:
+
 ```r
-source("R_codes/12_24_ChapI_Treatment_ALPHAdiversity_DNAcDNA.R")
+# Data handling
+library(tidyverse)
+# Models and tests
+library(glmmTMB); library(DHARMa); library(car); library(emmeans)
+library(performance); library(effects); library(MuMIn); library(broom.mixed)
+# Community ecology
+library(vegan); library(permute)
+# Figures
+library(patchwork); library(cowplot); library(ggrepel); library(gridExtra)
+# Tables
+library(flextable); library(officer)
 ```
 
-### 3. Run Beta Diversity Analysis
-```r
-source("R_codes/0125-beta_div_FAMILY_Clean.R")
-```
+## Related repositories
 
-## Data Processing Notes
+- Sequence processing pipeline (OBITools4, metabaR, taxonomic verification): [link]
 
-- **Aquatic taxa only**: Analysis focuses on aquatic families to match the study environment
-- **Monthly samples**: Daily monitoring samples excluded as they belong to a separate experimental study
-- **Family threshold**: Rare families present in <5% of samples removed from beta diversity analysis
-- **Percidae excluded**: Apex predator family (European perch) removed from community analyses
+## Data availability
 
-## Related Repositories
+- Raw sequencing data: Zenodo, [DOI]
+- Processed data: this repository (`input_files/`)
+- Archived version of this code: Zenodo, [DOI]
 
-- **Data Processing Pipeline:** [Lake_biodiversity_sequencingData_processing](https://github.com/JulieGuenat/Lake_biodiversity_sequencingData_processing/)
-  - OBITools 4 processing scripts
-  - metabaR cleaning workflows
-  - Taxonomic verification protocols
+## Use of AI tools
+
+Part of the code was developed with the assistance of Claude (Anthropic). All code was checked by the authors.
 
 ## Citation
 
-If you use this code or data, please cite:
-
-[paper citation - to be added upon publication]
-
-**Data Availability:**
-- Raw sequencing data: NCBI BioProject [PRJNA######]
-- Processed data: Available in this repository
-
-## Acknowledgments
-
-This research was conducted at the CNRS-ENS artificial lake platform (CEREEP-Ecotron) in Nemours, France, in collaboration with the Laboratory of Conservation Biology (LBC), University of Lausanne, Switzerland.
-
-**Code Development:**
-Part of this analysis code was developed with assistance from Claude (Anthropic AI), particularly for data formatting, visualization optimization, and statistical modeling workflows.
-
-
-## Contact
-
-Julie Guenat   
-University of Lausanne, Switzerland  
-julie.guenat@ik.me
-
-## Version History
-
-- **v1.0** (January 2025) - Initial release for manuscript submission
-
----
-
-**Last updated:** January 2025
+[Citation to be added upon publication]
